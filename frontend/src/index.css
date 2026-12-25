@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Outfit', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Syne', ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #070b18;
+  --color-card: #0d1426;
+  --color-violet: #7c3aed;
+  --color-blue: #2563eb;
+  --color-paper: #f8fafc;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  color: var(--color-paper);
+  font-family: var(--font-sans);
+  background-color: var(--color-ink);
+  background-image:
+    radial-gradient(980px 520px at -8% -18%, rgba(124, 58, 237, 0.34), transparent 58%),
+    radial-gradient(760px 420px at 108% -8%, rgba(37, 99, 235, 0.22), transparent 52%);
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(248, 250, 252, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(248, 250, 252, 0.035) 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: radial-gradient(circle at 40% 10%, black, transparent 78%);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+::selection {
+  background: rgba(124, 58, 237, 0.45);
+  color: #f8fafc;
+}
+
+input,
+textarea,
+select,
+button {
+  font: inherit;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(248, 250, 252, 0.16);
+  border-radius: 999px;
+}
