@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Search, Trash2 } from 'lucide-react'
+import { Loader2, Search, Trash2, Volume2 } from 'lucide-react'
+import { speakText } from '../lib/api.ts'
 import { cn } from '../lib/cn.ts'
 import { formatDay, isOverdue } from '../lib/dates.ts'
 import type { Priority, Task } from '../lib/types.ts'
@@ -147,6 +148,45 @@ function TaskCard({
   onToggleStep: (stepId: string, checked: boolean) => void
 }) {
   const overdue = isOverdue(task.deadline, done)
+  const [audioUrl, setAudioUrl] = useState<string | null>(null)
+  const [speaking, setSpeaking] = useState(false)
+  const [speechError, setSpeechError] = useState<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl)
+    }
+  }, [audioUrl])
+
+  async function handleListen() {
+    if (speaking) return
+
+    setSpeaking(true)
+    setSpeechError(null)
+
+    const planText = [
+      `Task: ${task.title}.`,
+      'Here are your action steps.',
+      ...task.steps.map((step, index) =>
+        `Step ${index + 1}: ${step.title}. Duration: ${step.duration}. Status: ${step.done ? 'completed' : 'pending'}.`,
+      ),
+      `Overall progress: ${percent} percent complete.`,
+    ].join(' ')
+
+    try {
+      const audio = await speakText(planText, 'en-IN', 'ritu')
+      const nextUrl = URL.createObjectURL(audio)
+      setAudioUrl((current) => {
+        if (current) URL.revokeObjectURL(current)
+        return nextUrl
+      })
+    } catch (cause) {
+      setSpeechError(cause instanceof Error ? cause.message : 'Could not generate speech.')
+    } finally {
+      setSpeaking(false)
+    }
+  }
+
   return (
     <Glass className="p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -188,9 +228,40 @@ function TaskCard({
           )}
         </div>
       </div>
+
       <div className="mt-4">
         <ProgressBar value={percent} />
       </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/75 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => void handleListen()}
+          disabled={speaking}
+        >
+          {speaking ? <Loader2 className="size-4 animate-spin" /> : <Volume2 className="size-4" />}
+          {speaking ? 'Generating audio...' : 'Listen to task & plan'}
+        </button>
+        <span className="text-xs text-white/35">Powered by Sarvam Bulbul</span>
+      </div>
+
+      {speechError && (
+        <p className="mt-2 text-xs text-rose-200" role="alert">
+          {speechError}
+        </p>
+      )}
+
+      {audioUrl && (
+        <audio
+          className="mt-3 w-full"
+          controls
+          autoPlay
+          src={audioUrl}
+          onError={() => setSpeechError('Audio could not be played. Please try again.')}
+        />
+      )}
+
       {task.steps.length === 0 ? (
         <label className="mt-4 flex items-center gap-2 text-sm text-white/70">
           <input

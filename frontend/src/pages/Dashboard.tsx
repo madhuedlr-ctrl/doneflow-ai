@@ -1,9 +1,10 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowUpRight, Plus } from 'lucide-react'
+import { ArrowUpRight, Loader2, Plus, Volume2 } from 'lucide-react'
 import { greeting, minutesToday } from '../lib/dates.ts'
+import { speakText } from '../lib/api.ts'
 import { cn } from '../lib/cn.ts'
-import type { Priority } from '../lib/types.ts'
+import type { Priority, Task } from '../lib/types.ts'
 import { useAppState } from '../state/AppState.tsx'
 import { EmptyState, Glass, PageHeader, PriorityBadge, ProgressBar, buttonClass, fieldClass } from '../components/ui.tsx'
 
@@ -82,22 +83,12 @@ export default function Dashboard() {
               />
             ) : (
               recent.map((task) => (
-                <article key={task.id} className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <h3 className="font-medium">{task.title}</h3>
-                    <PriorityBadge priority={task.priority} />
-                  </div>
-                  <div className="mt-3 flex items-center gap-3">
-                    <div className="flex-1">
-                      <ProgressBar value={progress(task)} />
-                    </div>
-                    <span className="text-xs text-white/50">{progress(task)}%</span>
-                  </div>
-                  <p className="mt-2 text-xs text-white/40">
-                    {complete(task) ? 'Completed' : 'Pending'}
-                    {task.steps.length > 0 ? ` · ${task.steps.length} steps` : ''}
-                  </p>
-                </article>
+                <RecentTaskCard
+                  key={task.id}
+                  task={task}
+                  percent={progress(task)}
+                  done={complete(task)}
+                />
               ))
             )}
           </div>
@@ -153,5 +144,105 @@ export default function Dashboard() {
         </Glass>
       </div>
     </div>
+  )
+}
+
+function RecentTaskCard({
+  task,
+  percent,
+  done,
+}: {
+  task: Task
+  percent: number
+  done: boolean
+}) {
+  const [audioUrl, setAudioUrl] = useState<string | null>(null)
+  const [speaking, setSpeaking] = useState(false)
+  const [speechError, setSpeechError] = useState<string | null>(null)
+
+  useEffect(() => {
+    return () => {
+      if (audioUrl) URL.revokeObjectURL(audioUrl)
+    }
+  }, [audioUrl])
+
+  async function handleListen() {
+    if (speaking) return
+
+    setSpeaking(true)
+    setSpeechError(null)
+
+    const planText = [
+      `Task: ${task.title}.`,
+      'Here are your action steps.',
+      ...(task.steps.length
+        ? task.steps.map((step, index) =>
+            `Step ${index + 1}: ${step.title}. Duration: ${step.duration}. Status: ${step.done ? 'completed' : 'pending'}.`,
+          )
+        : ['No action steps have been added yet.']),
+      `Overall progress: ${percent} percent complete.`,
+      `Task status: ${done ? 'completed' : 'pending'}.`,
+    ].join(' ')
+
+    try {
+      const audio = await speakText(planText, 'en-IN', 'ritu')
+      const nextUrl = URL.createObjectURL(audio)
+      setAudioUrl((current) => {
+        if (current) URL.revokeObjectURL(current)
+        return nextUrl
+      })
+    } catch (cause) {
+      setSpeechError(cause instanceof Error ? cause.message : 'Could not generate speech.')
+    } finally {
+      setSpeaking(false)
+    }
+  }
+
+  return (
+    <article className="rounded-2xl border border-white/8 bg-white/[0.03] p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-medium">{task.title}</h3>
+        <PriorityBadge priority={task.priority} />
+      </div>
+      <div className="mt-3 flex items-center gap-3">
+        <div className="flex-1">
+          <ProgressBar value={percent} />
+        </div>
+        <span className="text-xs text-white/50">{percent}%</span>
+      </div>
+      <p className="mt-2 text-xs text-white/40">
+        {done ? 'Completed' : 'Pending'}
+        {task.steps.length > 0 ? ` · ${task.steps.length} steps` : ''}
+      </p>
+
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-sm text-white/75 transition hover:bg-white/10 hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          onClick={() => void handleListen()}
+          disabled={speaking}
+        >
+          {speaking ? <Loader2 className="size-4 animate-spin" /> : <Volume2 className="size-4" />}
+          {speaking ? 'Generating audio...' : 'Listen to task & plan'}
+        </button>
+        <span className="text-xs text-white/35">Sarvam Bulbul</span>
+      </div>
+
+      {speechError && (
+        <p className="mt-2 text-xs text-rose-200" role="alert">
+          {speechError}
+        </p>
+      )}
+
+      {audioUrl && (
+        <audio
+          className="mt-3 w-full"
+          controls
+          autoPlay
+          src={audioUrl}
+          onError={() => setSpeechError('Audio could not be played. Please try again.')}
+        />
+      )}
+    </article>
   )
 }

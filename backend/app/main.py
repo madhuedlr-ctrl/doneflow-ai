@@ -1,6 +1,7 @@
 import logging
 import os
-
+from fastapi.responses import Response
+from fastapi import File, UploadFile, Form
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
@@ -109,4 +110,132 @@ def breakdown_task(request: TaskRequest):
         raise HTTPException(
             status_code=502,
             detail="The model could not generate a breakdown. Try again.",
+        )
+@app.post("/api/transcribe")
+async def transcribe_audio(
+    file: UploadFile = File(...),
+    language_code: str = Form("unknown"),
+):
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Sarvam API key is missing")
+
+    allowed_types = {
+    "audio/wav", "audio/x-wav", "audio/mpeg",
+    "audio/mp3", "audio/mp4", "audio/x-m4a",
+    "audio/aac", "audio/ogg", "audio/webm", "audio/flac",
+}
+
+    content_type = (file.content_type or "").split(";")[0].lower()
+
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=415, detail="Unsupported audio format")
+
+    audio = await file.read()
+
+    if not audio:
+        raise HTTPException(status_code=400, detail="Audio file is empty")
+
+    if len(audio) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio must be 10 MB or smaller")
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+
+        response = client.speech_to_text.transcribe(
+            file=(file.filename or "recording.m4a", audio, content_type),
+            model="saaras:v3",
+            mode="transcribe",
+            language_code=language_code,
+        )
+
+        transcript = response.transcript.strip()
+
+        if not transcript:
+            raise HTTPException(status_code=502, detail="No speech detected")
+
+        return {
+            "transcript": transcript,
+            "language_code": response.language_code,
+        }
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Saaras transcription failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Audio transcription failed. Please try again.",
+        )
+    finally:
+        await file.close()
+    
+from fastapi.responses import Response
+
+
+class SpeechRequest(BaseModel):
+    text: str
+    language_code: str = "en-IN"
+    speaker: str = "ritu"
+
+
+@app.post("/api/speak")
+def speak_text(request: SpeechRequest):
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="Sarvam API key is missing",
+        )
+
+    text = request.text.strip()
+
+    if not text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    if len(text) > 2500:
+        raise HTTPException(
+            status_code=400,
+            detail="Text must be 2500 characters or fewer",
+        )
+
+    allowed_languages = {"en-IN", "te-IN"}
+
+    if request.language_code not in allowed_languages:
+        raise HTTPException(
+            status_code=400,
+            detail="Unsupported language",
+        )
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+
+        result = client.text_to_speech.convert(
+            text=text,
+            language_code=request.language_code,
+            speaker=request.speaker,
+            model="bulbul:v3",
+            output_audio_codec="mp3",
+        )
+
+        audio_data = result.audios[0]
+
+        import base64
+        audio_bytes = base64.b64decode(audio_data)
+
+        return Response(
+            content=audio_bytes,
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "no-store"},
+        )
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Bulbul text-to-speech failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Speech generation failed. Please try again.",
         )
