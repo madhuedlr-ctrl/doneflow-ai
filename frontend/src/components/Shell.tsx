@@ -26,9 +26,11 @@ const links = [
 function Brand() {
   return (
     <div className="flex items-center gap-3">
-      <div className="grid size-11 place-items-center rounded-2xl bg-gradient-to-br from-[#7C3AED] to-[#2563EB] font-display text-lg font-semibold shadow-[0_10px_30px_rgba(37,99,235,0.35)]">
-        D
-      </div>
+      <img
+  src="/doneflow-ai.png"
+  alt="DONEFLOW AI"
+  className="size-11 rounded-2xl object-contain"
+/>
       <div>
         <p className="font-display text-lg leading-none font-semibold tracking-tight">DONEFLOW</p>
         <p className="mt-1 text-[11px] tracking-[0.18em] text-white/45 uppercase">Stop procrastinating</p>
