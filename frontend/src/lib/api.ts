@@ -138,3 +138,200 @@ export async function speakText(
 
   return response.blob()
 }
+export type PrismTaskInput = {
+  id: string
+  title: string
+  priority: string
+  deadline: string | null
+  remaining_steps: number
+}
+
+export type PrismRecommendation = {
+  recommended_task_id: string
+  confidence: number
+  probabilities: Record<string, number>
+  model: string
+}
+
+export async function requestPrismPrioritization(
+  tasks: PrismTaskInput[],
+): Promise<PrismRecommendation> {
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBase()}/api/prism/prioritize`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ tasks }),
+    })
+  } catch {
+    throw new Error('Cannot reach the DONEFLOW API. Try again.')
+  }
+
+  const payload = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === 'object' && 'detail' in payload
+        ? (payload as { detail: unknown }).detail
+        : null
+
+    throw new Error(messageFromDetail(detail))
+  }
+
+  const data = payload as PrismRecommendation | null
+
+  if (
+    !data?.recommended_task_id ||
+    typeof data.confidence !== 'number' ||
+    !data.probabilities
+  ) {
+    throw new Error('Prism returned an unexpected response.')
+  }
+
+  return data
+}
+
+export type TranslationResult = {
+  translated_text: string
+  source_language_code: string
+  request_id: string | null
+  model: string
+}
+
+export async function translateText(
+  text: string,
+  targetLanguageCode: 'en-IN' | 'te-IN',
+  sourceLanguageCode = 'auto',
+): Promise<TranslationResult> {
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBase()}/api/translate`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        text,
+        source_language_code: sourceLanguageCode,
+        target_language_code: targetLanguageCode,
+        mode: 'modern-colloquial',
+      }),
+    })
+  } catch {
+    throw new Error('Cannot reach the DONEFLOW API. Try again.')
+  }
+
+  const payload = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === 'object' && 'detail' in payload
+        ? (payload as { detail: unknown }).detail
+        : null
+
+    throw new Error(messageFromDetail(detail))
+  }
+
+  const data = payload as TranslationResult | null
+
+  if (!data?.translated_text?.trim()) {
+    throw new Error('Mayura returned an empty translation.')
+  }
+
+  return data
+}
+
+export type ExtractedDocumentTask = {
+  title: string
+  deadline: string
+  priority: 'low' | 'medium' | 'high'
+  details: string | null
+}
+
+export type DocumentExtractionJob = {
+  job_id: string
+  run_id: string | null
+  status: string
+  model: string
+}
+
+export type DocumentExtractionStatus = {
+  job_id: string
+  status: string
+  progress: number | null
+  result?: {
+    result?: {
+      document_title?: string
+      tasks?: ExtractedDocumentTask[]
+    }
+  }
+  error?: string
+}
+
+export async function uploadDocument(
+  file: File,
+): Promise<DocumentExtractionJob> {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBase()}/api/documents/extract`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: formData,
+    })
+  } catch {
+    throw new Error('Cannot reach the DONEFLOW API. Try again.')
+  }
+
+  const payload = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === 'object' && 'detail' in payload
+        ? (payload as { detail: unknown }).detail
+        : null
+    throw new Error(messageFromDetail(detail))
+  }
+
+  if (!payload?.job_id) {
+    throw new Error('Document AI returned an unexpected response.')
+  }
+
+  return payload as DocumentExtractionJob
+}
+
+export async function getDocumentExtractionStatus(
+  jobId: string,
+): Promise<DocumentExtractionStatus> {
+  let response: Response
+
+  try {
+    response = await fetch(
+      `${apiBase()}/api/documents/${encodeURIComponent(jobId)}`,
+      { headers: { Accept: 'application/json' } },
+    )
+  } catch {
+    throw new Error('Cannot reach the DONEFLOW API. Try again.')
+  }
+
+  const payload = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === 'object' && 'detail' in payload
+        ? (payload as { detail: unknown }).detail
+        : null
+    throw new Error(messageFromDetail(detail))
+  }
+
+  return payload as DocumentExtractionStatus
+}

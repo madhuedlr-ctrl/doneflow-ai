@@ -7,6 +7,8 @@ import { cn } from '../lib/cn.ts'
 import type { Priority, Task } from '../lib/types.ts'
 import { useAppState } from '../state/AppState.tsx'
 import { EmptyState, Glass, PageHeader, PriorityBadge, ProgressBar, buttonClass, fieldClass } from '../components/ui.tsx'
+import SmartRecommendation from '../components/SmartRecommendation.tsx'
+import PrismDecision from '../components/PrismDecision.tsx'
 
 export default function Dashboard() {
   const { data, pending, completed, productivity, tasks, createTask, progress, complete } = useAppState()
@@ -61,6 +63,9 @@ export default function Dashboard() {
           </Glass>
         ))}
       </div>
+
+      <SmartRecommendation tasks={pending} />
+      <PrismDecision tasks={pending} />
 
       <div className="grid gap-4 lg:grid-cols-[1.4fr_0.8fr]">
         <Glass className="p-5 sm:p-6">

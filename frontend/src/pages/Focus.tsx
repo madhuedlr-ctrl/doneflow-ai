@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Pause, Play, RotateCcw } from 'lucide-react'
 import { cn } from '../lib/cn.ts'
 import { useAppState } from '../state/AppState.tsx'
@@ -13,8 +13,9 @@ function formatClock(totalSeconds: number) {
 
 export default function Focus() {
   const { data, pending, addSession } = useAppState()
+  const [searchParams] = useSearchParams()
   const lengthMinutes = data.preferences.pomodoroMinutes
-  const [taskId, setTaskId] = useState('')
+  const [taskId, setTaskId] = useState(() => searchParams.get('task') ?? '')
   const [secondsLeft, setSecondsLeft] = useState(lengthMinutes * 60)
   const [running, setRunning] = useState(false)
   const [finishedNote, setFinishedNote] = useState('')

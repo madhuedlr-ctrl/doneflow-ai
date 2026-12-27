@@ -3,6 +3,9 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   LayoutDashboard,
+  Languages,
+  FileText,
+  CalendarCheck,
   LineChart,
   ListTodo,
   Menu,
@@ -19,6 +22,9 @@ const links = [
   { to: '/breakdown', label: 'Breakdown', icon: Sparkles, end: false },
   { to: '/tasks', label: 'My Tasks', icon: ListTodo, end: false },
   { to: '/focus', label: 'Focus', icon: Timer, end: false },
+  { to: '/language-bridge', label: 'Language Bridge', icon: Languages, end: false },
+  { to: '/document-ai', label: 'Document AI', icon: FileText, end: false },
+  { to: '/daily-planner', label: 'Daily Planner', icon: CalendarCheck, end: false },
   { to: '/analytics', label: 'Analytics', icon: LineChart, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ]

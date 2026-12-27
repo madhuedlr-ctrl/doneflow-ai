@@ -239,3 +239,313 @@ def speak_text(request: SpeechRequest):
             status_code=502,
             detail="Speech generation failed. Please try again.",
         )
+
+
+class PrismTask(BaseModel):
+    id: str
+    title: str
+    priority: str = "medium"
+    deadline: str | None = None
+    remaining_steps: int = 0
+
+
+class PrismRequest(BaseModel):
+    tasks: list[PrismTask]
+
+    @field_validator("tasks")
+    @classmethod
+    def validate_tasks(cls, value):
+        if not 2 <= len(value) <= 20:
+            raise ValueError("Provide between 2 and 20 tasks")
+        if len({task.id for task in value}) != len(value):
+            raise ValueError("Task IDs must be unique")
+        return value
+
+
+@app.post("/api/prism/prioritize")
+def prioritize_tasks(request: PrismRequest):
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="Sarvam API key is missing",
+        )
+
+    options = {
+        task.id: (
+            f"Task: {task.title}; Priority: {task.priority}; "
+            f"Deadline: {task.deadline or 'Not specified'}; "
+            f"Remaining steps: {task.remaining_steps}"
+        )
+        for task in request.tasks
+    }
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+
+        result = client.decisions.create(
+            model="sarvam-prism",
+            state={
+                "objective": "Choose the single most important task to work on next.",
+                "tasks": options,
+            },
+            questions={
+                "first_task": {
+                    "type": "choice",
+                    "instructions": (
+                        "Evaluate deadlines, urgency, task priority and remaining "
+                        "work. Select the one task that should be started first. "
+                        "Do not simply select the task with the highest stated "
+                        "priority. Consider the full context."
+                    ),
+                    "criteria": options,
+                }
+            },
+        )
+
+        answer = result.answers["first_task"]
+
+        return {
+            "recommended_task_id": answer.choice,
+            "confidence": answer.confidence,
+            "probabilities": answer.probabilities,
+            "model": result.model,
+        }
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Sarvam Prism prioritization failed")
+        raise HTTPException(
+            status_code=502,
+            detail="AI task prioritization failed. Please try again.",
+        )
+
+
+class TranslationRequest(BaseModel):
+    text: str
+    source_language_code: str = "auto"
+    target_language_code: str = "te-IN"
+    mode: str = "modern-colloquial"
+
+
+@app.post("/api/translate")
+def translate_text(request: TranslationRequest):
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(
+            status_code=500,
+            detail="Sarvam API key is missing",
+        )
+
+    text = request.text.strip()
+
+    if not text:
+        raise HTTPException(status_code=400, detail="Text cannot be empty")
+
+    if len(text) > 1000:
+        raise HTTPException(
+            status_code=400,
+            detail="Mayura supports a maximum of 1000 characters",
+        )
+
+    if request.source_language_code not in {"auto", "en-IN", "te-IN"}:
+        raise HTTPException(status_code=400, detail="Unsupported source language")
+
+    if request.target_language_code not in {"en-IN", "te-IN"}:
+        raise HTTPException(status_code=400, detail="Unsupported target language")
+
+    if request.source_language_code == request.target_language_code:
+        raise HTTPException(
+            status_code=400,
+            detail="Source and target languages must be different",
+        )
+
+    if request.mode not in {
+        "formal",
+        "modern-colloquial",
+        "classic-colloquial",
+        "code-mixed",
+    }:
+        raise HTTPException(status_code=400, detail="Unsupported translation mode")
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+
+        result = client.text.translate(
+            input=text,
+            source_language_code=request.source_language_code,
+            target_language_code=request.target_language_code,
+            model="mayura:v1",
+            mode=request.mode,
+            output_script="fully-native",
+            numerals_format="international",
+        )
+
+        return {
+            "translated_text": result.translated_text,
+            "source_language_code": result.source_language_code,
+            "request_id": result.request_id,
+            "model": "mayura:v1",
+        }
+
+    except Exception:
+        logger.exception("Mayura translation failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Translation failed. Please try again.",
+        )
+
+
+# ---------------- DOCUMENT AI: DOCUMENT TO ACTION ----------------
+
+document_jobs: dict[str, str | None] = {}
+
+DOCUMENT_TASK_SCHEMA = """
+{
+  "type": "object",
+  "properties": {
+    "document_title": {
+      "type": "string",
+      "description": "The title or subject of the uploaded document."
+    },
+    "tasks": {
+      "type": "array",
+      "description": "Actionable tasks explicitly mentioned in the document.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "A clear, actionable task."
+          },
+          "deadline": {
+            "type": "string",
+            "description": "Explicit deadline in YYYY-MM-DD format, or empty string if absent."
+          },
+          "priority": {
+            "type": "string",
+            "enum": ["low", "medium", "high"],
+            "description": "Priority based on explicit urgency in the document."
+          },
+          "details": {
+            "type": "string",
+            "description": "Relevant instructions or requirements for the task."
+          }
+        }
+      }
+    }
+  }
+}
+"""
+
+
+@app.post("/api/documents/extract")
+async def extract_document(file: UploadFile = File(...)):
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Sarvam API key is missing")
+
+    filename = (file.filename or "").strip()
+
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400, detail="Please upload a PDF file")
+
+    content_type = (file.content_type or "").lower()
+    if content_type not in {"application/pdf", "application/octet-stream"}:
+        raise HTTPException(status_code=400, detail="Only PDF documents are supported")
+
+    content = await file.read()
+
+    if not content:
+        raise HTTPException(status_code=400, detail="The uploaded PDF is empty")
+
+    if len(content) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="PDF must be 10 MB or smaller")
+
+    if not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=400, detail="The uploaded file is not a valid PDF")
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+
+        job = client.doc_ai.extract(
+            file=[(filename, content, "application/pdf")],
+            schema=DOCUMENT_TASK_SCHEMA,
+            language="en-IN",
+            output_format="json",
+            mode="basic",
+            auto_orient=True,
+            instructions=(
+                "Extract only tasks and action items explicitly present in the document. "
+                "Do not invent tasks, deadlines, or details. Use an empty string when "
+                "a deadline is not explicitly stated. Assign priority based on explicit "
+                "urgency; otherwise use medium. Preserve the meaning of the document."
+            ),
+        )
+
+        document_jobs[job.job_id] = job.run_id
+
+        return {
+            "job_id": job.job_id,
+            "run_id": job.run_id,
+            "status": job.status,
+            "model": "Sarvam Document AI",
+        }
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Document AI extraction could not be started")
+        raise HTTPException(
+            status_code=502,
+            detail="Could not process this document. Please try again.",
+        )
+
+
+@app.get("/api/documents/{job_id}")
+def get_document_result(job_id: str):
+    if job_id not in document_jobs:
+        raise HTTPException(status_code=404, detail="Document job not found")
+
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Sarvam API key is missing")
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+        run_id = document_jobs[job_id]
+
+        status = client.doc_ai.get_status(job_id, run_id=run_id)
+
+        response = {
+            "job_id": job_id,
+            "status": status.status,
+            "progress": status.progress,
+        }
+
+        if status.status in {"completed", "partially_completed"}:
+            result = client.doc_ai.get_results(
+                job_id,
+                format="json",
+                run_id=run_id,
+            )
+            response["result"] = result.model_dump(mode="json")
+
+        elif status.status in {"failed", "rejected"}:
+            response["error"] = str(status.error or "Document extraction failed")
+
+        return response
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Document AI status retrieval failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Could not retrieve document results. Please try again.",
+        )
