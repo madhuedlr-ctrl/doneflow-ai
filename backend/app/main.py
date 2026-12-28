@@ -1,5 +1,6 @@
 import logging
 import os
+from pathlib import Path
 from fastapi.responses import Response
 from fastapi import File, UploadFile, Form
 from dotenv import load_dotenv
@@ -8,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, field_validator
 from sarvamai import SarvamAI
 
-load_dotenv()
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 logger = logging.getLogger("doneflow")
 
@@ -549,3 +550,68 @@ def get_document_result(job_id: str):
             status_code=502,
             detail="Could not retrieve document results. Please try again.",
         )
+
+
+@app.post("/api/dictate")
+async def dictate_audio(
+    file: UploadFile = File(...),
+    language_code: str = Form("unknown"),
+):
+    api_key = os.getenv("SARVAM_API_KEY")
+
+    if not api_key:
+        raise HTTPException(status_code=500, detail="Sarvam API key is missing")
+
+    allowed_types = {
+        "audio/wav", "audio/x-wav", "audio/mpeg",
+        "audio/mp3", "audio/mp4", "audio/x-m4a",
+        "audio/aac", "audio/ogg", "audio/webm", "audio/flac",
+    }
+
+    content_type = (file.content_type or "").split(";")[0].lower()
+
+    if content_type not in allowed_types:
+        raise HTTPException(status_code=415, detail="Unsupported audio format")
+
+    audio = await file.read()
+
+    if not audio:
+        raise HTTPException(status_code=400, detail="Audio file is empty")
+
+    if len(audio) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Audio must be 10 MB or smaller")
+
+    try:
+        client = SarvamAI(api_subscription_key=api_key)
+
+        response = client.dictate.transcribe(
+            file=(file.filename or "mission.webm", audio, content_type),
+            style={
+                "preset": "clean",
+                "rules": "Format spoken productivity goals as clear, concise task descriptions. Preserve names, technical terms, deadlines and important details.",
+            },
+        )
+
+        cleaned_text = getattr(response, "text", "") or ""
+        transcript = getattr(response, "transcript", "") or ""
+
+        if not cleaned_text.strip():
+            raise HTTPException(status_code=502, detail="No usable speech detected")
+
+        return {
+            "text": cleaned_text,
+            "transcript": transcript,
+            "degraded": getattr(response, "degraded", None),
+            "model": getattr(response, "model", None),
+        }
+
+    except HTTPException:
+        raise
+    except Exception:
+        logger.exception("Sarvam Dictate failed")
+        raise HTTPException(
+            status_code=502,
+            detail="Dictate processing failed. Please try again.",
+        )
+    finally:
+        await file.close()

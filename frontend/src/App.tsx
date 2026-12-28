@@ -7,6 +7,7 @@ import DailyPlanner from './pages/DailyPlanner.tsx'
 import DocumentAI from './pages/DocumentAI.tsx'
 import Focus from './pages/Focus.tsx'
 import LanguageBridge from './pages/LanguageBridge.tsx'
+import MissionControl from './pages/MissionControl.tsx'
 import Settings from './pages/Settings.tsx'
 import Tasks from './pages/Tasks.tsx'
 
@@ -21,6 +22,7 @@ export default function App() {
         <Route path="language-bridge" element={<LanguageBridge />} />
         <Route path="document-ai" element={<DocumentAI />} />
         <Route path="daily-planner" element={<DailyPlanner />} />
+        <Route path="mission-control" element={<MissionControl />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="settings" element={<Settings />} />
       </Route>

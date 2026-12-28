@@ -335,3 +335,50 @@ export async function getDocumentExtractionStatus(
 
   return payload as DocumentExtractionStatus
 }
+
+export type DictateResult = {
+  text: string
+  transcript: string
+  degraded: unknown
+  model: string | null
+}
+
+export async function dictateAudio(
+  audio: Blob,
+  filename = 'mission.webm',
+  languageCode = 'unknown',
+): Promise<DictateResult> {
+  const formData = new FormData()
+  formData.append('file', audio, filename)
+  formData.append('language_code', languageCode)
+
+  let response: Response
+
+  try {
+    response = await fetch(`${apiBase()}/api/dictate`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: formData,
+    })
+  } catch {
+    throw new Error('Cannot reach the DONEFLOW API. Try again.')
+  }
+
+  const payload = await response.json().catch(() => null)
+
+  if (!response.ok) {
+    const detail =
+      payload && typeof payload === 'object' && 'detail' in payload
+        ? (payload as { detail: unknown }).detail
+        : null
+    throw new Error(messageFromDetail(detail))
+  }
+
+  const data = payload as DictateResult | null
+
+  if (!data?.text?.trim()) {
+    throw new Error('Dictate could not produce clean text. Please try again.')
+  }
+
+  return data
+}

@@ -9,6 +9,7 @@ import {
   LineChart,
   ListTodo,
   Menu,
+  Crosshair,
   Settings,
   Sparkles,
   Timer,
@@ -25,6 +26,7 @@ const links = [
   { to: '/language-bridge', label: 'Language Bridge', icon: Languages, end: false },
   { to: '/document-ai', label: 'Document AI', icon: FileText, end: false },
   { to: '/daily-planner', label: 'Daily Planner', icon: CalendarCheck, end: false },
+  { to: '/mission-control', label: 'Mission Control', icon: Crosshair, end: false },
   { to: '/analytics', label: 'Analytics', icon: LineChart, end: false },
   { to: '/settings', label: 'Settings', icon: Settings, end: false },
 ]
