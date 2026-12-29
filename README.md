@@ -1,22 +1,168 @@
 # DONEFLOW AI
+### From Intention to Execution.
 
-An execution agent for people who keep postponing the start. Describe a task, and Sarvam 105B returns a short ordered list of steps with durations. Progress, focus sessions, and analytics stay in the browser.
+DONEFLOW AI is an AI-powered execution agent built for people who struggle to turn intentions into consistent action.
 
-Track 05 — Stop Procrastinating. Model: Sarvam 105B.
+Instead of leaving users with an overwhelming to-do list, DONEFLOW AI transforms goals into structured, actionable steps, helping them start, focus, track progress and get things done.
 
-## Local development
+**Hackathon:** Sarvam AI Year-End Hackathon
+**Track:** Track 05 — Stop Procrastinating
+**Live Demo:** https://doneflow-ai-lndo.vercel.app/
+**GitHub:** https://github.com/madhuedlr-ctrl/doneflow-ai
 
-The Sarvam API key lives only in `backend/.env`. The React app never receives it.
+---
+
+## The Problem
+
+People often know what they need to accomplish but struggle with:
+- Breaking large goals into manageable tasks.
+- Deciding what to work on first.
+- Overcoming the difficulty of getting started.
+- Maintaining focus and tracking progress.
+- Turning spoken intentions into actionable plans.
+
+## Our Solution
+
+DONEFLOW AI acts as an intelligent execution companion. Users describe what they want to achieve, and the system helps convert that intention into a practical execution workflow.
+
+## Key Features
+
+### 1. AI-Powered Task Breakdown
+Uses Sarvam 105B to transform natural-language goals into structured, actionable steps.
+
+### 2. Mission Control
+A dedicated workspace for creating missions, generating execution roadmaps, completing individual steps and tracking progress.
+
+### 3. Voice-Based Input
+Sarvam Dictate converts spoken goals into clean, formatted text.
+
+### 4. Speech-to-Text
+Sarvam Saaras enables voice transcription.
+
+### 5. Voice Guidance
+Sarvam Bulbul provides text-to-speech output for spoken assistance.
+
+### 6. Smart Task Prioritization
+Sarvam Prism supports intelligent task-prioritization workflows.
+
+### 7. Multilingual Support
+Sarvam Mayura / Sarvam Translate supports translation workflows.
+
+### 8. Document Intelligence
+Sarvam Document AI supports document extraction workflows.
+
+### 9. Progress Tracking and Productivity
+Track task completion, mission progress, focus sessions and productivity insights.
+
+---
+
+## Sarvam AI Integrations
+
+| Sarvam Product | Integration |
+|---|---|
+| Sarvam 105B | AI task breakdown and mission planning |
+| Sarvam Prism | Smart task prioritization |
+| Saaras | Speech-to-text transcription |
+| Bulbul | Text-to-speech voice guidance |
+| Dictate | Cleaned and formatted speech input |
+| Mayura / Sarvam Translate | Multilingual translation |
+| Document AI | Document extraction |
+
+All integrations are accessed through the backend. The Sarvam API key is not exposed to the frontend.
+
+---
+
+## Technology Stack
+
+**Frontend**
+- React
+- TypeScript
+- Vite
+- Tailwind CSS
+- Framer Motion
+- React Router
+- Recharts
+- Lucide Icons
+
+**Backend**
+- Python
+- FastAPI
+- Sarvam AI Python SDK
+
+**Deployment**
+- Vercel — Frontend
+- Render — Backend
+- GitHub — Source control
+
+---
+
+## Project Architecture
+
+```text
+DONEFLOW-AI/
+├── backend/
+│   └── app/
+│       └── main.py
+├── frontend/
+│   └── src/
+│       ├── components/
+│       ├── lib/
+│       ├── pages/
+│       │   └── MissionControl.tsx
+│       ├── state/
+│       └── App.tsx
+├── README.md
+└── .gitignore
+```
+
+The React frontend communicates with the FastAPI backend through API endpoints. The backend handles Sarvam AI requests and returns structured responses to the frontend.
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Python 3.12
+- Node.js and npm
+- A Sarvam AI API subscription key
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/madhuedlr-ctrl/doneflow-ai.git
+cd doneflow-ai
+```
+
+### 2. Configure the backend
 
 ```bash
 cd backend
-python3.12 -m venv .venv
+python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env
-# Put SARVAM_API_KEY in backend/.env. Do not commit that file.
-uvicorn app.main:app --reload --port 8000
 ```
+
+Create `backend/.env`:
+
+```env
+SARVAM_API_KEY=your_sarvam_api_key
+```
+
+Never commit your actual API key or `.env` file.
+
+### 3. Start the backend
+
+From the project root, with the virtual environment activated:
+
+```bash
+python -m uvicorn app.main:app --reload --port 8000 --app-dir backend
+```
+
+Backend: `http://127.0.0.1:8000`
+
+### 4. Start the frontend
+
+Open another terminal:
 
 ```bash
 cd frontend
@@ -24,34 +170,55 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:5173. Vite proxies `/api` and `/health` to http://127.0.0.1:8000, so leave `VITE_API_BASE_URL` empty locally.
+Frontend: `http://localhost:5173`
 
-## Production
+---
 
-### Backend on Render
+## Environment Variables
 
+| Variable | Purpose |
+|---|---|
+| SARVAM_API_KEY | Sarvam AI authentication key |
+| CORS_ORIGINS | Allowed frontend origins in production |
+| VITE_API_BASE_URL | Backend API base URL for the frontend |
+
+Keep all credentials in environment variables. Never expose API keys in frontend code or commit them to GitHub.
+
+---
+
+## Deployment
+
+### Frontend — Vercel
+- Root directory: `frontend`
+- Build command: `npm run build`
+- Output directory: `dist`
+- Configure `VITE_API_BASE_URL` with the deployed backend URL.
+
+### Backend — Render
 - Root directory: `backend`
 - Build command: `pip install -r requirements.txt`
 - Start command: `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
-- Environment variables:
-  - `SARVAM_API_KEY` — your Sarvam subscription key
-  - `CORS_ORIGINS` — the Vercel origin, for example `https://your-app.vercel.app`
+- Configure `SARVAM_API_KEY` and required CORS origins.
 
-`render.yaml` documents the same service. Wildcard CORS origins are ignored.
+---
 
-### Frontend on Vercel
+## Project Links
 
-- Root directory: `frontend`
-- Framework preset: Vite
-- Build command: `npm run build`
-- Output directory: `dist`
-- Environment variable: `VITE_API_BASE_URL` = the Render origin, with no trailing slash
+- **Live Application:** https://doneflow-ai-lndo.vercel.app/
+- **GitHub Repository:** https://github.com/madhuedlr-ctrl/doneflow-ai
+- **Backend API:** https://doneflow-ai.onrender.com
+- **API Documentation:** https://doneflow-ai.onrender.com/docs
 
-`frontend/vercel.json` rewrites client routes to `index.html`.
+---
 
-## API
+## Vision
 
-- `GET /health` — liveness
-- `POST /api/breakdown` — body `{ "task": "..." }`, response `{ "task", "breakdown" }`
+We believe productivity should not stop at planning.
 
-The breakdown route calls `SarvamAI.chat.completions_v2` with model `sarvam-105b`.
+DONEFLOW AI aims to bridge the gap between intention and execution by helping people take the first step, maintain momentum and make meaningful progress.
+
+**DONEFLOW AI — Stop postponing. Start executing.**
+
+---
+
+Built with ❤️ using Sarvam AI.
